@@ -49,6 +49,9 @@ export default function HeroIllustration({ firstLine, secondLine }) {
       <div className="art-aura" />
       <motion.div className="art-circle art-circle-two" style={{ x: outerRingX, y: outerRingY }} />
       <motion.div className="art-circle art-circle-one" style={{ x: innerRingX, y: innerRingY }} />
+      <div className="art-earth-orbit">
+        <div className="art-earth" />
+      </div>
       <motion.div className="art-sun" style={{ x: sphereX, y: sphereY }} />
       <div className="art-trail trail-one" />
       <div className="art-trail trail-two" />

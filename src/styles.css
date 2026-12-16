@@ -99,6 +99,9 @@ h1 { margin: 13px 0 10px; color: #24352e; font: 700 clamp(31px, 4vw, 42px)/1.14 
 .art-circle { position: absolute; border: 1px solid rgba(99,137,104,.19); border-radius: 50%; }
 .art-circle-one { z-index: 1; width: 214px; height: 214px; top: 8px; right: 33px; animation: heroRingOrbit 28s linear infinite, heroRingGlow 9s ease-in-out infinite; }
 .art-circle-two { z-index: 1; width: 260px; height: 260px; top: -15px; right: 10px; animation: heroRingOrbitReverse 42s linear infinite, heroRingGlow 11s ease-in-out -4s infinite; }
+.art-earth-orbit { position: absolute; z-index: 2; top: 8px; right: 33px; width: 214px; height: 214px; border-radius: 50%; animation: heroEarthOrbit 24s linear infinite; pointer-events: none; }
+.art-earth { position: absolute; top: -14.3px; left: calc(50% - 14.3px); width: 28.6px; height: 28.6px; overflow: hidden; border-radius: 50%; background: radial-gradient(ellipse at 35% 30%, #83dc78 0 16%, transparent 17%), radial-gradient(ellipse at 66% 56%, #37a967 0 18%, transparent 19%), radial-gradient(ellipse at 42% 77%, #69c65f 0 12%, transparent 13%), radial-gradient(circle at 35% 30%, #7ee0f1 0%, #1689c8 58%, #07518e 100%); box-shadow: inset -3px -2px 5px rgba(0, 27, 74, .55), 0 0 10px rgba(75, 193, 237, .4); animation: heroEarthSpin 6s linear infinite; }
+.welcome-art.is-static .art-earth-orbit, .welcome-art.is-static .art-earth { animation: none; }
 .art-leaf { position: absolute; z-index: 3; display: grid; place-items: center; border-radius: 100% 10% 100% 20%; rotate: -35deg; animation-timing-function: ease-in-out; animation-iteration-count: infinite; }
 .leaf-one { width: 76px; height: 76px; top: 92px; right: 112px; animation-name: heroLeafFloat; animation-duration: 8.2s; animation-delay: -1.6s; }
 .leaf-two { width: 60px; height: 60px; top: 69px; right: 100px; rotate: 20deg; animation-name: heroLeafDrift; animation-duration: 9.4s; animation-delay: -4s; }
@@ -120,6 +123,8 @@ h1 { margin: 13px 0 10px; color: #24352e; font: 700 clamp(31px, 4vw, 42px)/1.14 
 @keyframes heroSphereShimmer { 0%, 20%, 100% { background-position: 170% 0; opacity: 0; } 35%, 55% { opacity: .75; } 70% { background-position: -50% 0; opacity: 0; } }
 @keyframes heroRingOrbit { from { rotate: 0deg; } to { rotate: 360deg; } }
 @keyframes heroRingOrbitReverse { from { rotate: 0deg; } to { rotate: -360deg; } }
+@keyframes heroEarthOrbit { from { rotate: 0deg; } to { rotate: 360deg; } }
+@keyframes heroEarthSpin { from { rotate: 0deg; } to { rotate: 360deg; } }
 @keyframes heroRingGlow { 0%, 100% { opacity: .52; } 50% { opacity: .88; } }
 @keyframes heroLeafFloat { 0%, 100% { translate: 0 0; rotate: -35deg; scale: 1; } 28% { translate: 1px -5px; rotate: -31deg; scale: 1.025; } 62% { translate: -1px -9px; rotate: -27deg; scale: 1.045; } 82% { translate: 0 -4px; rotate: -32deg; scale: 1.02; } }
 @keyframes heroLeafDrift { 0%, 100% { translate: 0 0; rotate: 20deg; scale: 1; } 32% { translate: -1px -6px; rotate: 24deg; scale: 1.035; } 66% { translate: 1px -10px; rotate: 28deg; scale: 1.055; } 84% { translate: 0 -4px; rotate: 23deg; scale: 1.02; } }
