@@ -13,11 +13,103 @@ const aliasesByScheme = {
   financial: ["svanidhi", "street vendor", "रेहड़ी", "फेरीवाला", "ಬೀದಿ ವ್ಯಾಪಾರಿ"],
 };
 
+export const chatSuggestedQuestions = [
+  "What is Jan Sahayak?",
+  "What can this app help me with?",
+  "I'm a farmer earning ₹1 lakh a year. Which schemes should I check?",
+  "Are there scholarships for engineering students?",
+  "What benefits can a widow receive?",
+  "What documents do I need for PM-KISAN?",
+];
+
 const normalize = (value) =>
   value.toLocaleLowerCase().replace(/[\p{P}\p{S}]+/gu, " ").replace(/\s+/g, " ").trim();
 
 const containsAny = (text, phrases) =>
   phrases.some((phrase) => text.includes(normalize(phrase)));
+
+export function isPreloadedChatQuestion(question) {
+  const normalizedQuestion = normalize(question);
+  return chatSuggestedQuestions.some((prompt) => normalize(prompt) === normalizedQuestion);
+}
+
+function getProjectIntent(question) {
+  const intents = [
+    {
+      id: "technology",
+      phrases: ["tech stack", "technology stack", "what technology", "built with", "which technologies", "किस तकनीक", "कौन सी तकनीक", "किन तकनीकों से बना", "ಯಾವ ತಂತ್ರಜ್ಞಾನ", "ಯಾವ ತಂತ್ರಜ್ಞಾನದಿಂದ ನಿರ್ಮಿಸಲಾಗಿದೆ"],
+    },
+    {
+      id: "trust",
+      phrases: ["is this official", "official government", "government app", "government website", "live government database", "confirm eligibility", "guarantee eligibility", "submit an application", "क्या यह सरकारी", "क्या यह आधिकारिक सरकारी सेवा", "सरकारी ऐप", "ಸರ್ಕಾರಿ ಆ್ಯಪ್", "ಅಧಿಕೃತವೇ", "ಅಧಿಕೃತ ಸರ್ಕಾರಿ ಸೇವೆಯೇ"],
+    },
+    {
+      id: "privacy",
+      phrases: ["what data is stored", "what information is saved", "does this app save my data", "is my data saved", "is my welfare profile saved", "privacy", "ನನ್ನ ಮಾಹಿತಿ ಉಳಿಸುತ್ತದೆಯೇ", "ನನ್ನ ಪ್ರೊಫೈಲ್ ಉಳಿಸಲಾಗುತ್ತದೆಯೇ", "क्या मेरा डेटा सेव", "मेरी जानकारी सहेजी", "गोपनीयता"],
+    },
+    {
+      id: "account",
+      phrases: ["create an account", "create account", "how do i sign up", "how to sign up", "how do i register", "account creation", "ಖಾತೆ ರಚಿಸುವುದು", "ಖಾತೆ ಹೇಗೆ ರಚಿಸಬೇಕು", "खाता कैसे बनाएँ", "पंजीकरण कैसे"],
+    },
+    {
+      id: "features",
+      phrases: ["what can this app do", "what can this app help", "what can you do", "what features", "what schemes does this app cover", "which scheme categories", "what categories are covered", "what support areas", "ಈ ಆ್ಯಪ್ ಏನು ಮಾಡುತ್ತದೆ", "ಈ ಆ್ಯಪ್ ನನಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡುತ್ತದೆ", "यह ऐप क्या कर सकता है", "यह ऐप मेरी किस तरह मदद कर सकता है", "कौन सी योजनाएँ शामिल"],
+    },
+    {
+      id: "overview",
+      phrases: ["what is jan sahayak", "tell me about jan sahayak", "about jan sahayak", "what is this app", "what is this project", "about this project", "about the project", "tell me about the project", "tell me about project", "details about this project", "project details", "project information", "project overview", "purpose of jan sahayak", "what does this app do", "what does jan sahayak do", "tell me about this app", "ಈ ಅಪ್ಲಿಕೇಶನ್ ಬಗ್ಗೆ", "ಈ ಯೋಜನೆಯ ಬಗ್ಗೆ", "ಜನ ಸಹಾಯಕ ಎಂದರೇನು", "ಜನ ಸಹಾಯಕದ ಬಗ್ಗೆ", "जन सहायक क्या है", "इस ऐप के बारे में", "यह परियोजना क्या है"],
+    },
+  ];
+  return intents.find(({ phrases }) => containsAny(question, phrases))?.id ?? null;
+}
+
+function answerProjectQuestion(intent, language, catalog, t) {
+  if (intent === "technology") {
+    return {
+      text: t("The frontend uses React and Vite, the API uses Node.js and Express, and MongoDB Atlas handles account authentication."),
+      schemeIds: [],
+    };
+  }
+
+  if (intent === "trust") {
+    return {
+      text: t("Jan Sahayak is an informational prototype, not an official government service. It does not make official eligibility decisions or submit applications. Its scheme records are not connected to a live verified government database; confirm current rules with the official department."),
+      schemeIds: [],
+    };
+  }
+
+  if (intent === "account") {
+    return {
+      text: t("When account services are configured, create an account with your name, email, and password, then verify your email with the six-digit code. Welfare profile details stay in the current page session."),
+      schemeIds: [],
+    };
+  }
+
+  if (intent === "privacy") {
+    return {
+      text: t("Your account stores your name and email. Welfare profile details stay in the current page session and are not saved to your account."),
+      schemeIds: [],
+    };
+  }
+
+  if (intent === "features") {
+    const categories = [...new Set(
+      catalog.map((scheme) => localizeScheme(scheme, language).category).filter(Boolean),
+    )];
+    const catalogAreas = categories.length
+      ? `\n\n${t("The current catalog covers")}: ${categories.join(", ")}.`
+      : "";
+    return {
+      text: `${t("The assistant explains scheme benefits, indicative eligibility, documents, deadlines, contacts, and application guidance. You can also browse categories, search for nearby service centres, and save schemes.")}${catalogAreas}`,
+      schemeIds: [],
+    };
+  }
+
+  return {
+    text: t("Jan Sahayak is a welfare-scheme discovery assistant. It helps people explore scheme information and find guidance on where to verify current application requirements."),
+    schemeIds: [],
+  };
+}
 
 function findMentionedScheme(question, language, currentSchemeId, catalog) {
   const normalizedQuestion = normalize(question);
@@ -153,6 +245,11 @@ export function answerSchemeQuestion(
   }
 
   const mentionedSchemeId = findMentionedScheme(question, language, currentSchemeId, catalog);
+  const projectIntent = getProjectIntent(normalizedQuestion);
+  if (projectIntent && !mentionedSchemeId) {
+    return answerProjectQuestion(projectIntent, language, catalog, t);
+  }
+
   const suggestedTopicId = getTopicSchemeId(question);
   const topicSchemeId = catalog.some((scheme) => scheme.id === suggestedTopicId)
     ? suggestedTopicId

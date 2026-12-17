@@ -2,7 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { evaluateSchemeEligibility, getEligibilityStatusLabel } from "./eligibility.js";
-import { answerSchemeQuestion } from "./chatbot.js";
+import {
+  answerSchemeQuestion,
+  chatSuggestedQuestions,
+  isPreloadedChatQuestion,
+} from "./chatbot.js";
 import AdminDirectory from "./AdminDirectory.jsx";
 import AdminDashboard from "./AdminDashboard.jsx";
 import { readAdminSchemeCatalog, writeAdminSchemeCatalog } from "./admin-catalog.js";
@@ -180,6 +184,8 @@ function App() {
   const [chatDragging, setChatDragging] = useState(false);
   const [chatInput, setChatInput] = useState("");
   const [chatMessages, setChatMessages] = useState([]);
+  const [chatPending, setChatPending] = useState(false);
+  const [chatError, setChatError] = useState("");
   const chatMessagesEndRef = useRef(null);
   const chatLauncherRef = useRef(null);
   const chatDragRef = useRef({ pointerId: null, moved: false });
@@ -211,6 +217,7 @@ function App() {
   const [account, setAccount] = useState(null);
   const [apiConfigured, setApiConfigured] = useState(false);
   const [emailConfigured, setEmailConfigured] = useState(false);
+  const [aiConfigured, setAiConfigured] = useState(false);
   const [pendingVerificationEmail, setPendingVerificationEmail] = useState("");
   const [emailDeliveryAttempt, setEmailDeliveryAttempt] = useState(0);
   const [authStatus, setAuthStatus] = useState("checking");
@@ -266,10 +273,15 @@ function App() {
     let active = true;
     const restoreAccount = async () => {
       try {
-        const { configured, emailConfigured: isEmailConfigured } = await apiRequest("/health");
+        const {
+          configured,
+          emailConfigured: isEmailConfigured,
+          aiConfigured: isAiConfigured,
+        } = await apiRequest("/health");
         if (!active) return;
         setApiConfigured(configured);
         setEmailConfigured(isEmailConfigured);
+        setAiConfigured(Boolean(isAiConfigured));
         if (!configured) {
           setAuthStatus("unconfigured");
           return;
@@ -365,7 +377,7 @@ function App() {
     if (chatOpen) {
       chatMessagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }
-  }, [chatMessages, chatOpen]);
+  }, [chatMessages, chatPending, chatError, chatOpen]);
 
   const checkerProfile = {
     ...personalProfile,
@@ -631,22 +643,49 @@ function App() {
     }));
   };
 
-  const sendChatQuestion = (question) => {
+  const sendChatQuestion = async (question) => {
     const cleanQuestion = question.trim();
-    if (!cleanQuestion) return;
+    if (!cleanQuestion || chatPending) return;
 
-    const answer = answerSchemeQuestion(cleanQuestion, language, selectedSchemeId, schemeCatalog);
-    setChatMessages((current) => [
-      ...current,
-      { id: `user-${current.length}`, role: "user", text: cleanQuestion },
-      {
-        id: `assistant-${current.length + 1}`,
-        role: "assistant",
-        text: answer.text,
-        schemeIds: answer.schemeIds,
-      },
-    ]);
+    const userMessage = { id: `user-${Date.now()}`, role: "user", text: cleanQuestion };
+    setChatMessages((current) => [...current, userMessage]);
     setChatInput("");
+    setChatError("");
+
+    if (!aiConfigured || isPreloadedChatQuestion(cleanQuestion)) {
+      const answer = answerSchemeQuestion(cleanQuestion, language, selectedSchemeId, schemeCatalog);
+      setChatMessages((current) => [
+        ...current,
+        {
+          id: `assistant-${Date.now()}`,
+          role: "assistant",
+          text: answer.text,
+          schemeIds: answer.schemeIds,
+        },
+      ]);
+      return;
+    }
+
+    setChatPending(true);
+    try {
+      const messages = [...chatMessages.slice(-11), userMessage]
+        .map(({ role, text }) => ({ role, content: text }));
+      const { text } = await apiRequest("/chat", {
+        method: "POST",
+        body: JSON.stringify({ messages, language }),
+      });
+      setChatMessages((current) => [
+        ...current,
+        { id: `assistant-${Date.now()}`, role: "assistant", text, schemeIds: [] },
+      ]);
+    } catch (error) {
+      console.error("AI chat request failed.", error);
+      setChatError(error instanceof Error
+        ? error.message
+        : t("The assistant could not reply. Try again."));
+    } finally {
+      setChatPending(false);
+    }
   };
 
   const submitChatQuestion = (event) => {
@@ -1105,7 +1144,7 @@ function App() {
                   </button>
                 </form>
               )}
-              {!apiConfigured && (
+              {authStatus === "unconfigured" && (
                 <div className="auth-feedback is-error" role="status">
                   <ShieldCheck size={16} /> {t("Authentication is not configured. Add MongoDB Atlas settings to the server .env file, then restart the app.")}
                 </div>
@@ -2139,7 +2178,7 @@ function App() {
                   <span className="scheme-chat-avatar"><MessageCircle size={17} /></span>
                   <div>
                     <h2 id="scheme-chat-title">{t("Scheme Assistant")}</h2>
-                    <p>{t("Answers from scheme records")}</p>
+                    <p>{aiConfigured ? t("AI chat powered by OpenAI") : t("Answers from project and scheme records")}</p>
                   </div>
                 </div>
                 <button
@@ -2157,22 +2196,18 @@ function App() {
                 <div>
                   <p>{t("This prototype uses an indicative scheme list, not a live verified government database. Confirm eligibility and current rules with the official department.")}</p>
                   <p>{t("Do not enter sensitive personal details.")}</p>
+                  {aiConfigured && <p>{t("With AI enabled, chat messages are sent to OpenAI to generate replies.")}</p>}
                 </div>
               </div>
 
-              <div className="scheme-chat-feed" role="log" aria-live="polite" aria-relevant="additions">
+              <div className="scheme-chat-feed" role="log" aria-live="polite" aria-relevant="additions" aria-busy={chatPending}>
                 {chatMessages.length === 0 && (
                   <div className="scheme-chat-welcome">
-                    <p>{t("Ask about schemes, benefits, documents, or how to apply.")}</p>
+                    <p>{t("Ask about the project, schemes, benefits, documents, or how to apply.")}</p>
                     <div className="scheme-chat-prompts">
                       <span>{t("Suggested questions")}</span>
-                      {[
-                        "I'm a farmer earning ₹1 lakh a year. Which schemes should I check?",
-                        "Are there scholarships for engineering students?",
-                        "What benefits can a widow receive?",
-                        "What documents do I need for PM-KISAN?",
-                      ].map((prompt) => (
-                        <button key={prompt} type="button" onClick={() => sendChatQuestion(prompt)}>
+                      {chatSuggestedQuestions.map((prompt) => (
+                        <button key={prompt} type="button" disabled={chatPending} onClick={() => sendChatQuestion(prompt)}>
                           {t(prompt)}
                         </button>
                       ))}
@@ -2208,6 +2243,16 @@ function App() {
                     })}
                   </div>
                 ))}
+                {chatPending && (
+                  <div className="scheme-chat-message assistant" role="status">
+                    <p>{t("Thinking…")}</p>
+                  </div>
+                )}
+                {chatError && (
+                  <div className="scheme-chat-message assistant" role="alert">
+                    <p>{chatError}</p>
+                  </div>
+                )}
                 <div ref={chatMessagesEndRef} />
               </div>
 
@@ -2221,8 +2266,9 @@ function App() {
                   placeholder={t("Ask a question")}
                   maxLength={500}
                   autoComplete="off"
+                  disabled={chatPending}
                 />
-                <button type="submit" aria-label={t("Send message")} disabled={!chatInput.trim()}>
+                <button type="submit" aria-label={t("Send message")} disabled={!chatInput.trim() || chatPending}>
                   <ArrowRight size={17} />
                 </button>
               </form>

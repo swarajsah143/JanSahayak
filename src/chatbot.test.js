@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { answerSchemeQuestion } from "./chatbot.js";
+import { answerSchemeQuestion, chatSuggestedQuestions, isPreloadedChatQuestion } from "./chatbot.js";
 import { schemes } from "./data/schemes.js";
 
 test("farmer question recommends a record to check without claiming eligibility", () => {
@@ -68,6 +68,62 @@ test("unsupported questions ask for more context without inventing a scheme", ()
 
   assert.deepEqual(answer.schemeIds, []);
   assert.match(answer.text, /don't have enough details/i);
+});
+
+test("preloaded chatbot questions are recognized locally regardless of capitalization", () => {
+  assert.equal(chatSuggestedQuestions.length, 6);
+  for (const prompt of chatSuggestedQuestions) {
+    assert.equal(isPreloadedChatQuestion(prompt), true);
+  }
+  assert.equal(isPreloadedChatQuestion("WHAT IS JAN SAHAYAK"), true);
+  assert.equal(isPreloadedChatQuestion("Can you tell me more about this app?"), false);
+});
+
+test("project overview questions describe Jan Sahayak without linking unrelated schemes", () => {
+  const answer = answerSchemeQuestion("Tell me about this project.");
+
+  assert.deepEqual(answer.schemeIds, []);
+  assert.match(answer.text, /welfare-scheme discovery assistant/i);
+  assert.match(answer.text, /verify current application requirements/i);
+});
+
+test("project feature questions report available features and current catalog areas", () => {
+  const answer = answerSchemeQuestion("What can this app help me with?");
+
+  assert.deepEqual(answer.schemeIds, []);
+  assert.match(answer.text, /nearby service centres/i);
+  assert.match(answer.text, /The current catalog covers/);
+  for (const scheme of schemes) {
+    assert.ok(answer.text.includes(scheme.category));
+  }
+});
+
+test("project technology, account, and trust questions use known project details", () => {
+  const technology = answerSchemeQuestion("What technology is this project built with?");
+  const account = answerSchemeQuestion("How do I create an account?");
+  const trust = answerSchemeQuestion("Is this an official government service?");
+  const privacy = answerSchemeQuestion("Is my welfare profile saved?");
+
+  assert.match(technology.text, /React and Vite.*Node\.js and Express.*MongoDB Atlas/);
+  assert.match(account.text, /six-digit code/);
+  assert.match(account.text, /page session/);
+  assert.match(trust.text, /not an official government service/i);
+  assert.match(trust.text, /not connected to a live verified government database/);
+  assert.match(trust.text, /does not make official eligibility decisions/);
+  assert.match(privacy.text, /name and email/);
+  assert.match(privacy.text, /not saved to your account/);
+  assert.deepEqual(technology.schemeIds, []);
+  assert.deepEqual(account.schemeIds, []);
+  assert.deepEqual(trust.schemeIds, []);
+  assert.deepEqual(privacy.schemeIds, []);
+});
+
+test("localized project questions receive localized answers", () => {
+  const kannada = answerSchemeQuestion("ಈ ಆ್ಯಪ್ ನನಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡುತ್ತದೆ?", "kn");
+  const hindi = answerSchemeQuestion("यह प्रोजेक्ट किन तकनीकों से बना है?", "hi");
+
+  assert.match(kannada.text, /ಈ ಸಹಾಯಕವು ಯೋಜನೆಯ ಪ್ರಯೋಜನಗಳು/);
+  assert.match(hindi.text, /फ्रंटएंड React और Vite से बना है/);
 });
 
 test("assistant answers from an admin-added scheme catalog", () => {

@@ -38,6 +38,10 @@ Account creation sends a six-digit verification code through Brevo's transaction
 
 Registration returns as soon as the OTP request is saved; email delivery continues in the API background, and the signup page checks delivery status so failures can be retried. Brevo's API is called over HTTPS, so it works on Render Free where outbound SMTP ports are blocked. Brevo's Free plan currently includes 300 email sends per day. A static Vercel deployment only serves the frontend and does not run `server/index.js`. Set the Vercel `VITE_API_URL` to the deployed API origin, and deploy/restart the API after changing server code or environment variables. Codes expire after 10 minutes, can be resent after 60 seconds, and allow five verification attempts. The API stores only a keyed code hash in MongoDB while verification is pending; it does not store the plain code. Check Brevo's transactional email logs if the API accepts a message but it doesn't arrive.
 
+## Configure conversational AI (optional)
+
+To enable conversational replies, set `OPENAI_API_KEY` in the API server's `.env` file or deployment environment, then restart the API. Leave it empty to keep using the built-in local assistant. `OPENAI_MODEL` selects the model and defaults to `gpt-4.1-mini`. The key is used only by the server and must never be added to a `VITE_` variable or frontend code. When enabled, chat messages and recent conversation history are sent to OpenAI to generate responses; avoid entering sensitive personal details.
+
 ## Run locally
 
 ```bash
@@ -66,7 +70,8 @@ For production, serve the frontend and API on the same site, or proxy `/api` to 
 
 ## API routes
 
-- `GET /api/health` — reports whether Atlas and email delivery are configured.
+- `GET /api/health` — reports whether Atlas, email delivery, and optional AI chat are configured.
+- `POST /api/chat` — optional OpenAI-powered conversational assistant; chat requests are not stored by the API.
 - `POST /api/auth/register`, `POST /api/auth/verify-email`, `POST /api/auth/resend-otp`
 - `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`
 - `PATCH /api/auth/profile` — updates the account display name only.

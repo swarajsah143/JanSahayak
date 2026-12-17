@@ -19,7 +19,9 @@ export async function apiRequest(path, options = {}) {
           `The API returned a non-JSON response (${response.status}). Check VITE_API_URL and deploy the latest Render API.`,
         );
       }
-      throw new Error(`The API returned an unexpected response (${response.status}).`);
+      throw new Error(
+        `The API returned a non-JSON response (${response.status}). Check that the API server is running and VITE_API_URL points to it.`,
+      );
     }
     result = await response.json();
   }

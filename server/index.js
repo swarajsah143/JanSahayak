@@ -18,6 +18,8 @@ const port = Number(process.env.PORT || 3001);
 const brevoApiKey = process.env.BREVO_API_KEY?.trim();
 const emailFrom = process.env.EMAIL_FROM?.trim();
 const emailFromName = process.env.EMAIL_FROM_NAME?.trim() || "Jan Sahayak";
+const openaiApiKey = process.env.OPENAI_API_KEY?.trim();
+const openaiModel = process.env.OPENAI_MODEL?.trim() || "gpt-4.1-mini";
 const emailTransport = brevoApiKey && emailFrom
   ? {
       async sendMail({ to, subject, text }) {
@@ -76,7 +78,15 @@ if (!emailTransport) {
   console.warn("Email OTP is not configured. Set BREVO_API_KEY and EMAIL_FROM in the server environment.");
 }
 
-const app = createApp({ db, sessionSecret, emailTransport, emailFrom, appOrigins });
+const app = createApp({
+  db,
+  sessionSecret,
+  emailTransport,
+  emailFrom,
+  openaiApiKey,
+  openaiModel,
+  appOrigins,
+});
 const server = app.listen(port, () => {
   console.info(`Jan Sahayak API listening on http://localhost:${port}`);
 });
